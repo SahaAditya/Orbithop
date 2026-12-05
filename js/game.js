@@ -25,7 +25,19 @@ resize();
 // loading | menu | play | paused | over | ad
 let state = 'loading';
 let score = 0, newBest = false, overReason = '', overAt = 0, adMsg = '';
-let revived = false, runsSinceAd = 0, tutorialHops = 0;
+let revivedAd = false, revivedCoin = false, runsSinceAd = 0, tutorialHops = 0;
+let runCoins = 0, bonusPaidIdx = 0, earnedThisRun = 0, shopMsg = '';
+const REVIVE_COST = 20;
+// Comet trails sold in the shop for Stardust (cosmetic only).
+const TRAILS = [
+  { id: 'trail_cyan', price: 0, col: '#9fe8ff', glow: '#bff3ff' },
+  { id: 'trail_gold', price: 30, col: '#ffd45a', glow: '#ffeaa0', sparkle: true },
+  { id: 'trail_nebula', price: 60, col: '#ff6fb5', glow: '#ffb8dd' },
+  { id: 'trail_aurora', price: 100, col: '#7cf0a0', glow: '#c8ffda' },
+  { id: 'trail_rainbow', price: 200, col: null, glow: '#ffffff', sparkle: true },
+];
+const equippedTrail = () => TRAILS.find(t => t.id === settings.equipped) || TRAILS[0];
+const trailColor = (tr, i) => tr.col || 'hsl(' + ((i * 22 + (reduceMotion() ? 0 : time * 160)) % 360) + ',95%,65%)';
 let planets = [], stars = [], particles = [], trail = [], buttons = [];
 let hazards = [], decor = [], cometIn = 3, hazardHint = 0, hazardHintShown = false;
 let player = null, camY = 0, time = 0, shake = 0, platformPaused = false;
@@ -76,7 +88,8 @@ function resetWorld() {
   stars = []; particles = []; trail = []; hazards = [];
   hazardHint = 0; hazardHintShown = false;
   for (let i = 0; i < 5; i++) spawnNext();
-  score = 0; newBest = false; revived = false; adMsg = ''; tutorialHops = 0;
+  score = 0; newBest = false; revivedAd = false; revivedCoin = false; adMsg = ''; tutorialHops = 0;
+  runCoins = 0; bonusPaidIdx = 0; earnedThisRun = 0;
   player = { state: 'orbit', planet: planets[0], ang: -Math.PI / 2, dir: 1, x: 0, y: 0, vx: 0, vy: 0, flyT: 0, from: null };
   capture(planets[0], true);
   camY = planets[0].y - H * 0.68;
@@ -129,7 +142,14 @@ function gameOver(reason) {
   if (!reduceMotion()) shake = 0.4;
   Snd.die();
   burst(player.x, player.y, '#ff6b6b', 40, 260);
-  if (score > settings.best) { settings.best = score; newBest = true; Save.save(); }
+  const reached = player.planet.idx;                 // planets reached this run
+  const bonus = Math.floor(reached / 3) - Math.floor(bonusPaidIdx / 3);   // only for planets not yet paid (after a revive)
+  bonusPaidIdx = Math.max(bonusPaidIdx, reached);
+  const earned = runCoins + Math.max(0, bonus);
+  runCoins = 0; earnedThisRun += earned;
+  const beat = score > settings.best;
+  if (beat) { settings.best = score; newBest = true; }
+  if (!Save.addCoins(earned) && beat) Save.save();  // addCoins saves everything when it adds
   Platform.sendScore(score);
   runsSinceAd++;
 }
@@ -144,11 +164,23 @@ async function playAgain() {
 }
 
 async function tryRevive() {
-  if (revived || !Platform.adsAvailable) return;
+  if (revivedAd || !Platform.adsAvailable) return;
   state = 'ad';
   const ok = await Platform.rewarded('revive');   // RewardManager: grant only on confirmed completion
   if (!ok) { state = 'over'; overAt = time - 1; adMsg = T.noAd; return; }
-  revived = true;
+  revivedAd = true;
+  revive();
+}
+
+function coinRevive() {
+  if (revivedCoin) return;
+  if (!Save.spendCoins(REVIVE_COST)) { adMsg = T.notEnough; return; }
+  revivedCoin = true;
+  revive();
+}
+
+// Back on the last planet with the score kept and a fresh collapse timer.
+function revive() {
   const p = player.planet;
   p.dead = false;
   if (planets.indexOf(p) < 0) planets.unshift(p);
@@ -161,12 +193,21 @@ async function tryRevive() {
   burst(player.x, player.y, '#9fe8ff', 30, 200);
 }
 
+function shopTap(id) {
+  const it = TRAILS.find(t => t.id === id);
+  if (!it) return;
+  if (settings.unlocked.includes(id)) { settings.equipped = id; shopMsg = ''; Save.save(); return; }
+  if (!Save.spendCoins(it.price)) { shopMsg = T.notEnough; return; }
+  settings.unlocked.push(id); settings.equipped = id; shopMsg = '';
+  Save.save(); Snd.star();
+}
+
 function toMenu() { resetWorld(); camY = planets[0].y - H * 0.62; state = 'menu'; }   // keep the demo orbit clear of the menu buttons
 
 // ---------- Update ----------
 function update(dt) {
   time += dt;
-  Snd.update(state === 'menu' || state === 'play' || state === 'over');
+  Snd.update(state === 'menu' || state === 'shop' || state === 'play' || state === 'over');
   if (state === 'paused' || state === 'ad') return;   // simulation frozen
 
   updateDecor(dt);
@@ -180,7 +221,7 @@ function update(dt) {
   particles = particles.filter(p => p.life > 0);
   shake = Math.max(0, shake - dt);
 
-  if (state === 'menu' || state === 'loading') {
+  if (state === 'menu' || state === 'shop' || state === 'loading') {
     player.ang += orbitSpeed() * dt * player.dir; placeOnOrbit();
     return;
   }
@@ -207,6 +248,8 @@ function update(dt) {
       player.vx += dx / d * a * dt; player.vy += dy / d * a * dt;
     }
     player.x += player.vx * dt; player.y += player.vy * dt;
+    if (equippedTrail().sparkle && !reduceMotion() && Math.random() < 0.6)
+      particles.push({ x: player.x + rand(-4, 4), y: player.y + rand(-4, 4), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.5, max: 0.5, col: trailColor(equippedTrail(), Math.random() * 16) });
     for (const p of planets) {
       if (p === player.from || p.dead) continue;
       const dx = player.x - p.x, dy = player.y - p.y;
@@ -226,7 +269,7 @@ function update(dt) {
     for (const s of stars) {
       if (s.got) continue;
       const dx = player.x - s.x, dy = player.y - s.y;
-      if (dx * dx + dy * dy < 22 * 22) { s.got = true; score += 1; Snd.star(); burst(s.x, s.y, '#ffe680', 16, 160); }
+      if (dx * dx + dy * dy < 22 * 22) { s.got = true; score += 1; runCoins += 1; Snd.star(); burst(s.x, s.y, '#ffe680', 16, 160); }
     }
     const sy = player.y - camY;
     if (player.state === 'fly' && (player.x < -15 || player.x > W + 15 || sy > H + 30 || sy < -120 || player.flyT > 2.2)) gameOver(T.over);
@@ -304,6 +347,11 @@ function button(id, label, cx, cy, w, h, kind) {
   buttons.push({ id, x, y, w, h });
   rrect(x, y, w, h, h / 2);
   if (kind === 'primary') { ctx.fillStyle = '#ffffff'; ctx.fill(); text(label, cx, cy + 7, 21, 800, '#141a3a', false, w - 24); }
+  else if (kind === 'coin' || kind === 'coinoff') {
+    ctx.globalAlpha = kind === 'coin' ? 1 : 0.45;
+    ctx.fillStyle = '#7a5cff'; ctx.fill(); text(label, cx, cy + 6, 17, 800, '#ffffff', false, w - 24);
+    ctx.globalAlpha = 1;
+  }
   else if (kind === 'ad') { ctx.fillStyle = '#ffd45a'; ctx.fill(); text(label, cx, cy + 6, 17, 800, '#3a2a00', false, w - 24); }
   else { ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.5; ctx.stroke(); text(label, cx, cy + 6, 16, 700, '#ffffff', false, w - 16); }
 }
@@ -503,13 +551,14 @@ function drawWorld() {
   }
 
   if (state !== 'over' && !(state === 'ad' && player.state === 'fly')) {
+    const tr = equippedTrail();
     for (let i = 0; i < trail.length; i++) {
       const t = trail[i], a = i / trail.length;
-      ctx.globalAlpha = a * 0.5; ctx.fillStyle = '#9fe8ff';
+      ctx.globalAlpha = a * 0.5; ctx.fillStyle = trailColor(tr, i);
       ctx.beginPath(); ctx.arc(t.x, t.y, 6 * a, 0, 6.283); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.shadowColor = '#bff3ff'; ctx.shadowBlur = 20; ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = tr.glow; ctx.shadowBlur = 20; ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(player.x, player.y, 8, 0, 6.283); ctx.fill();
     ctx.shadowBlur = 0;
   }
@@ -528,6 +577,8 @@ function drawUI() {
   if (state === 'menu') {
     text('ORBIT HOP', W / 2, H * 0.19, 52, 900, '#fff', true);
     text(T.best + '  ' + settings.best, W / 2, H * 0.25, 18, 700, 'rgba(255,255,255,0.7)');
+    balance(20, 44);
+    button('shop', T.shop, W - 68, 40, 108, 44);
     button('play', T.play, W / 2, H * 0.8, 220, 60, 'primary');
     text(T.how1, W / 2, H * 0.875, 15, 500, 'rgba(255,255,255,0.8)', false, W - 40);
     text(T.how2, W / 2, H * 0.875 + 21, 15, 500, 'rgba(255,255,255,0.8)', false, W - 40);
@@ -541,6 +592,10 @@ function drawUI() {
       buttons.push({ id: 'pause', x: 12, y: 18, w: 48, h: 48 });
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(12, 18, 48, 48, 24); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillRect(28, 32, 5, 20); ctx.fillRect(39, 32, 5, 20);
+    }
+    if (runCoins > 0) {
+      drawStar(W - 58, 38, 7, '#ffe066');
+      ctx.textAlign = 'left'; text('+' + runCoins, W - 46, 44, 17, 800, '#ffe066'); ctx.textAlign = 'center';
     }
     if (hazardHint > 0 && state === 'play') {
       ctx.globalAlpha = Math.min(1, hazardHint);
@@ -568,16 +623,62 @@ function drawUI() {
     text(String(score), W / 2, H * 0.37, 96, 900, '#fff', true);
     if (newBest) text(T.newBest, W / 2, H * 0.44, 24, 800, '#ffe066');
     else text(T.best + '  ' + settings.best, W / 2, H * 0.44, 20, 700, 'rgba(255,255,255,0.7)');
+    if (earnedThisRun > 0) text(T.earned.replace('{n}', earnedThisRun), W / 2, H * 0.49, 17, 700, '#ffe066');
+    balance(20, 44);
     if (time - overAt > 0.6) {
-      let y = H * 0.56;
-      if (Platform.adsAvailable && !revived) { button('revive', T.revive, W / 2, y, 280, 52, 'ad'); y += 70; }
-      button('again', T.again, W / 2, y, 240, 58, 'primary');
-      button('menu', T.menu, W / 2, y + 66, 240, 46);
+      let y = H * 0.555;
+      if (Platform.adsAvailable && !revivedAd) { button('revive', T.revive, W / 2, y, 280, 50, 'ad'); y += 60; }
+      if (!revivedCoin) { button('coinrevive', T.reviveCoins.replace('{n}', REVIVE_COST), W / 2, y, 280, 50, settings.coins >= REVIVE_COST ? 'coin' : 'coinoff'); y += 60; }
+      button('again', T.again, W / 2, y + 4, 240, 56, 'primary');
+      button('menu', T.menu, W / 2, y + 66, 240, 44);
     }
     if (adMsg) text(adMsg, W / 2, H * 0.92, 15, 600, 'rgba(255,255,255,0.75)', false, W - 30);
   }
 
+  if (state === 'shop') drawShop();
+
   if (state === 'ad') { dim(0.7); text(T.wait, W / 2, H / 2, 22, 700, '#fff'); }
+}
+
+function balance(x, y) {
+  drawStar(x + 8, y - 6, 9, '#ffe066');
+  ctx.textAlign = 'left'; text(String(settings.coins), x + 24, y, 19, 800, '#ffe066'); ctx.textAlign = 'center';
+}
+
+function drawShop() {
+  dim(0.88);
+  text(T.shop, W / 2, 84, 36, 900, '#fff', true);
+  ctx.font = font(19, 800);
+  const bw = ctx.measureText(String(settings.coins)).width + 24;
+  balance(W / 2 - bw / 2 - 4, 124);
+  TRAILS.forEach((it, i) => {
+    const x = 24, w = W - 48, h = 66, y = 152 + i * 78;
+    const owned = settings.unlocked.includes(it.id), on = settings.equipped === it.id;
+    buttons.push({ id: 'item:' + it.id, x, y, w, h });
+    rrect(x, y, w, h, 16);
+    ctx.fillStyle = on ? 'rgba(124,240,160,0.12)' : 'rgba(255,255,255,0.06)'; ctx.fill();
+    ctx.strokeStyle = on ? '#7cf0a0' : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5; ctx.stroke();
+    for (let k = 0; k < 8; k++) {                 // trail preview
+      ctx.globalAlpha = (k + 1) / 8 * 0.6; ctx.fillStyle = trailColor(it, k);
+      ctx.beginPath(); ctx.arc(x + 22 + k * 7, y + h / 2, 2 + k * 0.5, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = it.glow; ctx.shadowBlur = 14; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x + 82, y + h / 2, 7, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+    text(T['n_' + it.id], x + 104, y + h / 2 + 7, 19, 700, '#fff', false, 150);
+    ctx.textAlign = 'right';
+    if (on) text(T.equipped, x + w - 18, y + h / 2 + 6, 16, 800, '#7cf0a0', false, 120);
+    else if (owned) text(T.equip, x + w - 18, y + h / 2 + 6, 16, 700, '#fff', false, 120);
+    else {
+      const afford = settings.coins >= it.price, c = afford ? '#ffe066' : 'rgba(255,224,102,0.45)';
+      text(String(it.price), x + w - 18, y + h / 2 + 7, 19, 800, c);
+      drawStar(x + w - 30 - ctx.measureText(String(it.price)).width, y + h / 2, 8, c);
+    }
+    ctx.textAlign = 'center';
+  });
+  if (shopMsg) text(shopMsg, W / 2, H - 120, 16, 700, '#ff8f8f', false, W - 30);
+  button('close', T.close, W / 2, H - 70, 220, 54, 'primary');
 }
 
 function draw() {
@@ -616,6 +717,10 @@ function handle(id) {
     case 'menu': toMenu(); break;
     case 'again': playAgain(); break;
     case 'revive': tryRevive(); break;
+    case 'coinrevive': coinRevive(); break;
+    case 'shop': shopMsg = ''; state = 'shop'; break;
+    case 'close': state = 'menu'; break;
+    default: if (id.startsWith('item:')) shopTap(id.slice(5));
     case 'music': settings.music = !settings.music; Snd.setMusic(settings.music); Save.save(); break;
     case 'sfx': settings.sfx = !settings.sfx; Snd.setSfx(settings.sfx); Save.save(); break;
     case 'motion': settings.reduceMotion = !reduceMotion(); Save.save(); break;
@@ -638,7 +743,7 @@ window.addEventListener('keydown', e => {
   const esc = e.code === 'Escape' || e.code === 'KeyP';
   if (!go && !esc) return;
   e.preventDefault(); Snd.init();
-  if (esc) { if (state === 'play') state = 'paused'; else if (state === 'paused') state = 'play'; return; }
+  if (esc) { if (state === 'play') state = 'paused'; else if (state === 'paused') state = 'play'; else if (state === 'shop') state = 'menu'; return; }
   if (state === 'menu') startRun();
   else if (state === 'play' && player.state === 'orbit') launch();
   else if (state === 'paused') state = 'play';
@@ -665,7 +770,7 @@ Platform.onPause(() => {
 Platform.onResume(() => { platformPaused = false; Snd.resume(); startLoop(); });
 
 // Read-only state for the local test harness (dev/sdk-stub.html); never present on YouTube.
-if (window.ytStub) window.ytStub.game = () => ({ state, score, revived, runsSinceAd, tutorialDone: settings.tutorialDone, player: player.state,
+if (window.ytStub) window.ytStub.game = () => ({ state, score, revivedAd, revivedCoin, runCoins, coins: settings.coins, unlocked: settings.unlocked, equipped: settings.equipped, earnedThisRun, runsSinceAd, tutorialDone: settings.tutorialDone, player: player.state,
   overReason, decor: decor.map(d => d.type), hazards: hazards.map(h => h.type), world: { player, planets, hazards } });
 
 // ---------- Boot ----------

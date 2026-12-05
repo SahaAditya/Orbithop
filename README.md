@@ -10,6 +10,11 @@ Your comet circles a planet. Tap to launch it toward the next one. Each planet c
 
 A dashed circle shows how far each one's pull reaches. Use the pull to curve your shot toward the next planet.
 
+**Stardust** is the in-game currency. It can only be earned by playing; there are no real-money purchases.
+- **Earning:** each star collected gives +1 Stardust, and you get a bonus of 1 Stardust for every 3 planets reached. It's added to your balance when the run ends.
+- **Shop** (from the menu): comet trails. Ice is free; Gold costs 30, Nebula 60, Aurora 100 and Rainbow 200. Gold and Rainbow give off sparkles, which turn off with Reduced Motion.
+- **Revive with Stardust:** costs 20, once per run, separate from the ad revive. Like the ad revive, it puts you back on your last planet with your score kept and a fresh timer.
+
 **Scenery** drifts past in the background with parallax against a black sky: a rotating space station, rockets, satellites, ringed planets, asteroids and shooting stars. None of it affects play.
 
 ## Screens

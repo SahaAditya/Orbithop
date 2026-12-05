@@ -11,7 +11,10 @@
 window.ytCalls = [];
 (() => {
   const log = (name, arg) => { ytCalls.push(arg === undefined ? name : name + ' ' + JSON.stringify(arg)); console.log('[ytgame]', name, arg ?? ''); };
-  let pauseCb = [], resumeCb = [], audioCb = [], audio = true, store = '';
+  // The fake cloud save survives reloads in this tab (sessionStorage), so saves can be tested.
+  // Seed one from the console: sessionStorage.ytStubSave = JSON.stringify({ coins: 500 }); location.reload()
+  let pauseCb = [], resumeCb = [], audioCb = [], audio = true;
+  let store = ''; try { store = sessionStorage.getItem('ytStubSave') || ''; } catch (e) {}
   window.ytStub = {
     adResult: true,
     pause() { pauseCb.forEach(f => f()); }, resume() { resumeCb.forEach(f => f()); },
@@ -22,7 +25,7 @@ window.ytCalls = [];
     game: {
       firstFrameReady: () => log('firstFrameReady'), gameReady: () => log('gameReady'),
       loadData: async () => { log('loadData'); return store; },
-      saveData: async d => { log('saveData', d); store = d; },
+      saveData: async d => { log('saveData', d); store = d; try { sessionStorage.setItem('ytStubSave', d); } catch (e) {} },
     },
     engagement: { sendScore: async s => log('sendScore', s), openYTContent: async () => {} },
     system: {
