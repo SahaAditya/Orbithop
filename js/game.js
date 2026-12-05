@@ -80,7 +80,7 @@ function maybeHazard(a, b) {
   if (!settings.tutorialDone || b.idx < 4) return;
   if (Math.random() > Math.min(0.3 + b.idx * 0.015, 0.65)) return;
   const hole = b.idx >= 8 && Math.random() < 0.5;
-  const h = hole ? { type: 'hole', core: 13, reach: 210, mass: 4.6e6 } : { type: 'sun', core: 27, reach: 190, mass: 3.0e6 };
+  const h = hole ? { type: 'hole', core: 15, reach: 210, mass: 4.6e6 } : { type: 'sun', core: 27, reach: 190, mass: 3.0e6 };
   const mx = (a.baseX + b.baseX) / 2, my = (a.y + b.y) / 2;
   for (let i = 0; i < 8; i++) {
     const x = rand(h.core + 12, W - h.core - 12), y = my + rand(-40, 40);
@@ -517,6 +517,25 @@ function drawSun(h) {
   ctx.restore();
 }
 
+// Star eater: streaks of starlight spiral in, stretching and speeding up as they fall.
+// Motion stops with Reduced Motion.
+function drawHole(h) {
+  const r = h.core, t = reduceMotion() ? 0 : h.t, x = h.x, y = h.y;
+  const g = ctx.createRadialGradient(x, y, r * 0.9, x, y, r * 3.4);
+  g.addColorStop(0, 'rgba(120,100,200,0.32)'); g.addColorStop(1, 'rgba(120,100,200,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3.4, 0, 6.283); ctx.fill();
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const f = ((i / 16) + t * 0.15) % 1, d = r * (3.2 - f * 2.15), a = i * 2.4 + t * (0.5 + f * 2), len = 0.15 + f * 0.6;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + f * 0.6) + ')';
+    ctx.beginPath(); ctx.arc(x, y, d, a, a + len); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,180,255,0.85)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x, y, r + 1, 0, 6.283); ctx.stroke();
+}
+
 function drawHazard(h) {
   // gravity field outline
   ctx.setLineDash([3, 9]); ctx.lineWidth = 1;
@@ -524,28 +543,7 @@ function drawHazard(h) {
   ctx.beginPath(); ctx.arc(h.x, h.y, h.reach, 0, 6.283); ctx.stroke();
   ctx.setLineDash([]);
   if (h.type === 'sun') drawSun(h);
-  else {
-    const glow = ctx.createRadialGradient(h.x, h.y, h.core, h.x, h.y, h.core * 4);
-    glow.addColorStop(0, 'rgba(150,90,255,0.4)'); glow.addColorStop(1, 'rgba(60,20,120,0)');
-    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(h.x, h.y, h.core * 4, 0, 6.283); ctx.fill();
-    const tilt = 0.35, disk = (from, to) => {
-      const g = ctx.createLinearGradient(h.x - h.core * 3, h.y, h.x + h.core * 3, h.y);
-      g.addColorStop(0, '#ff9a3c'); g.addColorStop(0.5, '#fff0c8'); g.addColorStop(1, '#b06bff');
-      ctx.strokeStyle = g; ctx.lineWidth = 4.5;
-      ctx.beginPath(); ctx.ellipse(h.x, h.y, h.core * 2.8, h.core * 0.85, tilt, from, to); ctx.stroke();
-    };
-    disk(Math.PI, 2 * Math.PI);                                   // back half of the disk
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(h.x, h.y, h.core, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,225,190,0.9)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(h.x, h.y, h.core + 1.5, 0, 6.283); ctx.stroke();
-    disk(0, Math.PI);                                             // front half over the hole
-    ctx.fillStyle = '#ffe2b0';
-    for (let i = 0; i < 8; i++) {                                 // matter spiralling in
-      const a = h.t * (2.2 + i * 0.15) + i * 0.8, rr = h.core * (1.6 + (i % 3) * 0.5);
-      const x = Math.cos(a) * rr, y = Math.sin(a) * rr * 0.3;
-      ctx.fillRect(h.x + x * Math.cos(tilt) - y * Math.sin(tilt) - 1, h.y + x * Math.sin(tilt) + y * Math.cos(tilt) - 1, 2, 2);
-    }
-  }
+  else drawHole(h);
 }
 
 function drawWorld() {
