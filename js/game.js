@@ -80,7 +80,7 @@ function maybeHazard(a, b) {
   if (!settings.tutorialDone || b.idx < 4) return;
   if (Math.random() > Math.min(0.3 + b.idx * 0.015, 0.65)) return;
   const hole = b.idx >= 8 && Math.random() < 0.5;
-  const h = hole ? { type: 'hole', core: 13, reach: 210, mass: 4.6e6 } : { type: 'sun', core: 22, reach: 190, mass: 3.0e6 };
+  const h = hole ? { type: 'hole', core: 13, reach: 210, mass: 4.6e6 } : { type: 'sun', core: 27, reach: 190, mass: 3.0e6 };
   const mx = (a.baseX + b.baseX) / 2, my = (a.y + b.y) / 2;
   for (let i = 0; i < 8; i++) {
     const x = rand(h.core + 12, W - h.core - 12), y = my + rand(-40, 40);
@@ -499,38 +499,20 @@ const DRAW = {
   },
 };
 
-// A star seen up close: soft corona, a flickering flame edge, and a limb-darkened
-// surface with fine drifting granulation. Motion stops with Reduced Motion.
+// Red giant: a big, dim red star with a slowly boiling surface. Motion stops with Reduced Motion.
 function drawSun(h) {
   const r = h.core, t = reduceMotion() ? 0 : h.t, x = h.x, y = h.y;
-  const pulse = 1 + Math.sin(t * 1.6) * 0.05;
-  // corona: wide faint haze plus a bright inner halo
-  let g = ctx.createRadialGradient(x, y, r * 0.9, x, y, r * 4.4 * pulse);
-  g.addColorStop(0, 'rgba(255,160,50,0.34)'); g.addColorStop(0.4, 'rgba(255,100,20,0.10)'); g.addColorStop(1, 'rgba(255,60,0,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4.4 * pulse, 0, 6.283); ctx.fill();
-  // flame edge: two wavy layers licking outward
-  const flame = (amp, base, col, speed) => {
-    ctx.fillStyle = col; ctx.beginPath();
-    for (let i = 0; i <= 64; i++) {
-      const a = i / 64 * 6.283;
-      const n = Math.sin(a * 7 + t * speed) * 0.5 + Math.sin(a * 11 - t * speed * 1.4) * 0.3 + Math.sin(a * 3 + t * 0.7) * 0.2;
-      const rr = r * (base + amp * (0.5 + 0.5 * n));
-      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-    }
-    ctx.closePath(); ctx.fill();
-  };
-  flame(0.32, 1.02, 'rgba(255,110,30,0.45)', 2.2);
-  flame(0.18, 1.0, 'rgba(255,190,80,0.75)', 3.1);
-  // surface with limb darkening
-  g = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.05, x, y, r);
-  g.addColorStop(0, '#fffdf0'); g.addColorStop(0.4, '#ffe27a'); g.addColorStop(0.8, '#ffa733'); g.addColorStop(1, '#f26a12');
+  let g = ctx.createRadialGradient(x, y, r * 0.9, x, y, r * 2.6);
+  g.addColorStop(0, 'rgba(255,80,40,' + (0.35 + 0.05 * Math.sin(t * 1.2)) + ')'); g.addColorStop(1, 'rgba(255,80,40,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, 6.283); ctx.fill();
+  g = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.05, x, y, r);
+  g.addColorStop(0, '#ffb38a'); g.addColorStop(0.55, '#ff6a3a'); g.addColorStop(1, '#b8240f');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
-  // fine granulation (golden-angle spiral of faint cells)
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.clip();
-  for (let i = 0; i < 46; i++) {
-    const a = i * 2.39996 + t * 0.12, d = r * Math.sqrt((i + 0.5) / 46) * 0.95;
-    ctx.fillStyle = i % 3 ? 'rgba(255,250,220,0.13)' : 'rgba(210,90,10,0.12)';
-    ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.09, 0, 6.283); ctx.fill();
+  ctx.fillStyle = 'rgba(120,10,0,0.25)';
+  for (let i = 0; i < 7; i++) {                     // dark convection cells drifting
+    const a = i * 0.9 + t * 0.3;
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.5, y + Math.sin(a * 1.2) * r * 0.5, r * (0.22 + 0.05 * Math.sin(t + i)), 0, 6.283); ctx.fill();
   }
   ctx.restore();
 }
