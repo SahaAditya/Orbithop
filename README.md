@@ -4,24 +4,61 @@ A one-tap space arcade game built for [YouTube Playables](https://developers.goo
 
 Your comet circles a planet. Tap to launch it toward the next one. Each planet collapses after a few seconds, so keep hopping. Grab stars for bonus points. The game speeds up as your score climbs, and some planets start moving.
 
-## Play locally
+## Screens
 
-Open `index.html` in any browser. There is no build step and nothing to install.
+| Screen | What it has |
+| --- | --- |
+| Loading | Loading frame; `firstFrameReady()` then `gameReady()` once the save has loaded |
+| Main menu | Play button, two-line instructions, best score, Music / Sounds / Motion settings |
+| Tutorial | First run only: an aim line turns green when a launch would land, and planets don't collapse until you've made 3 hops |
+| Gameplay | Score, pause button, collapse ring around the current planet |
+| Pause | Resume, Restart, Menu, settings. YouTube's pause also opens this screen |
+| Game over | Score, best score, Play again, Menu, and an optional **Revive (watch ad)** once per run |
 
-Controls: tap, click, or press Space/Enter.
+## Project structure
+
+No build step and no dependencies. The gameplay code never calls the SDK directly.
+
+```
+index.html          entry point; loads the Playables SDK first, then the game scripts
+js/platform.js      YouTube adapter: lifecycle, cloud save, score, pause/resume, audio, language, ads, health logging
+js/save.js          SaveManager: best score, tutorial progress, settings (reads v1 saves)
+js/audio.js         AudioManager: synthesized music and sound effects, follows YouTube mute
+js/i18n.js          Text for en, es, pt, fr, de, hi
+js/game.js          Game states, level difficulty, physics, rendering, touch/mouse/keyboard input
+dev/sdk-stub.html   Local test harness with a fake ytgame object (not part of the upload)
+```
+
+## Run locally
+
+Serve the folder over HTTP. Opening the file directly can block the scripts.
+
+```
+python -m http.server 8000
+```
+
+- `http://localhost:8000/` runs the game as a plain web page. There are no ads, and the best score and settings are kept in `localStorage`.
+- `http://localhost:8000/dev/sdk-stub.html` runs it against a fake SDK. From the browser console, try `ytStub.pause()`, `ytStub.resume()`, `ytStub.mute(true)`, or `ytStub.adResult = false`, and read `ytCalls` to see every SDK call.
+
+Controls: tap or click; Space/Enter to launch; Esc or P to pause.
 
 ## YouTube Playables integration
 
-- Loads the Playables SDK (`https://www.youtube.com/game_api/v1`) before any game code.
-- Calls `firstFrameReady()` on the loading frame and `gameReady()` once the game can be played.
-- Saves the best score with `saveData()` after awaiting `loadData()`, and reports scores with `sendScore()`.
-- Pauses and resumes on `onPause` / `onResume`, and follows `isAudioEnabled()` / `onAudioEnabledChange()`.
-- Picks its text language with `getLanguage()` (en, es, pt, fr, de, hi).
-- Supports touch and mouse, doesn't lock orientation, and makes no external network calls.
-- Outside YouTube the SDK calls are skipped, and the best score is kept in `localStorage`.
+- The SDK (`https://www.youtube.com/game_api/v1`) loads before any game code.
+- `loadData()` is awaited before any `saveData()`. Saves happen on a new best score, tutorial completion, settings changes and platform pause.
+- `sendScore()` runs after each run. The saved best score matches the best score sent.
+- `onPause` stops the loop, the audio and the simulation. The game resumes only on `onResume`.
+- `isAudioEnabled()` / `onAudioEnabledChange()` silence everything. There are separate music and sound toggles, but no master mute button.
+- `getLanguage()` sets the text language.
+- Ads use only the Playables SDK:
+  - An interstitial (`requestInterstitialAd`) can play when you choose Play again, at most every third run, never during gameplay.
+  - A rewarded ad (`requestRewardedAd('revive')`) is opt-in. The revive is granted only when the SDK confirms the ad was watched.
+  - Play again always works without an ad.
+- Errors are reported through `health.logError()` / `logWarning()`.
+- The game supports touch and mouse, doesn't lock orientation, and makes no external network calls.
 
 ## Publishing
 
-1. Zip `index.html` (it is the whole bundle).
+1. Zip `index.html` and the `js/` folder, without `dev/`.
 2. Check the ZIP with the [Playables SDK Test Suite](https://developers.google.com/youtube/gaming/playables/test_suite).
 3. Upload it in the Playables Developer Portal and submit it for certification. Publishing access is in early access.

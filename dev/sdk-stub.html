@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Hop (SDK stub)</title>
+<!-- Local test harness: a fake ytgame object so ads, cloud save, pause/resume and mute can be
+     exercised outside YouTube. Not part of the Playables bundle. Calls are logged to window.ytCalls.
+     From the console: ytStub.pause(), ytStub.resume(), ytStub.mute(true|false), ytStub.adResult = false -->
+<script>
+window.ytCalls = [];
+(() => {
+  const log = (name, arg) => { ytCalls.push(arg === undefined ? name : name + ' ' + JSON.stringify(arg)); console.log('[ytgame]', name, arg ?? ''); };
+  let pauseCb = [], resumeCb = [], audioCb = [], audio = true, store = '';
+  window.ytStub = {
+    adResult: true,
+    pause() { pauseCb.forEach(f => f()); }, resume() { resumeCb.forEach(f => f()); },
+    mute(m) { audio = !m; audioCb.forEach(f => f(audio)); },
+  };
+  window.ytgame = {
+    IN_PLAYABLES_ENV: true, SDK_VERSION: 'stub',
+    game: {
+      firstFrameReady: () => log('firstFrameReady'), gameReady: () => log('gameReady'),
+      loadData: async () => { log('loadData'); return store; },
+      saveData: async d => { log('saveData', d); store = d; },
+    },
+    engagement: { sendScore: async s => log('sendScore', s), openYTContent: async () => {} },
+    system: {
+      onPause: f => (pauseCb.push(f), () => {}), onResume: f => (resumeCb.push(f), () => {}),
+      isAudioEnabled: () => audio, onAudioEnabledChange: f => (audioCb.push(f), () => {}),
+      getLanguage: async () => 'en-US',
+    },
+    ads: {
+      requestInterstitialAd: () => { log('requestInterstitialAd'); return new Promise(r => setTimeout(r, 800)); },
+      requestRewardedAd: id => { log('requestRewardedAd', id); return new Promise(r => setTimeout(() => r(ytStub.adResult), 800)); },
+    },
+    health: { logError: () => log('logError'), logWarning: () => log('logWarning') },
+  };
+})();
+</script>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #070b1c; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; user-select: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="../js/platform.js"></script>
+<script src="../js/save.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/game.js"></script>
+</body>
+</html>
