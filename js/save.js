@@ -5,7 +5,7 @@ window.SaveManager = (() => {
   const DEFAULT_TRAIL = 'trail_cyan';
   const MAX_COINS = 999999999;
   const data = { v: 3, best: 0, tutorialDone: false, music: true, sfx: true, reduceMotion: null,
-                 coins: 0, unlocked: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL };
+                 coins: 0, unlocked: [DEFAULT_TRAIL], equipped: DEFAULT_TRAIL, boosts: 0, useBoost: true };
   let loaded = false;
 
   const api = {
@@ -17,8 +17,9 @@ window.SaveManager = (() => {
           const d = JSON.parse(raw);           // v1 saves only had { best }; v2 had no Stardust
           if (d && typeof d === 'object') {
             if (typeof d.best === 'number' && isFinite(d.best)) data.best = Math.max(0, Math.floor(d.best));
-            for (const k of ['tutorialDone', 'music', 'sfx', 'reduceMotion']) if (typeof d[k] === 'boolean') data[k] = d[k];
+            for (const k of ['tutorialDone', 'music', 'sfx', 'reduceMotion', 'useBoost']) if (typeof d[k] === 'boolean') data[k] = d[k];
             if (typeof d.coins === 'number' && isFinite(d.coins)) data.coins = Math.min(MAX_COINS, Math.max(0, Math.floor(d.coins)));
+            if (typeof d.boosts === 'number' && isFinite(d.boosts)) data.boosts = Math.min(9, Math.max(0, Math.floor(d.boosts)));
             if (Array.isArray(d.unlocked)) {
               const ids = d.unlocked.filter(x => typeof x === 'string' && x.length < 40).slice(0, 50);
               data.unlocked = Array.from(new Set([DEFAULT_TRAIL, ...ids]));

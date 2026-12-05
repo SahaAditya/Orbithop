@@ -28,6 +28,10 @@ let score = 0, newBest = false, overReason = '', overAt = 0, adMsg = '';
 let revivedAd = false, revivedCoin = false, runsSinceAd = 0, tutorialHops = 0;
 let runCoins = 0, bonusPaidIdx = 0, earnedThisRun = 0, shopMsg = '';
 const REVIVE_COST = 20;
+// Shield boost: a consumable bought with Stardust. Used at the start of a run, it saves
+// the comet once (collapse, sun, black hole or drifting off) during the first 30 seconds.
+const SHIELD_COST = 15, SHIELD_TIME = 30, SHIELD_MAX = 9;
+let shieldT = 0, shieldMsgT = 0;
 // Comet trails sold in the shop for Stardust (cosmetic only).
 const TRAILS = [
   { id: 'trail_cyan', price: 0, col: '#9fe8ff', glow: '#bff3ff' },
@@ -89,7 +93,7 @@ function resetWorld() {
   hazardHint = 0; hazardHintShown = false;
   for (let i = 0; i < 5; i++) spawnNext();
   score = 0; newBest = false; revivedAd = false; revivedCoin = false; adMsg = ''; tutorialHops = 0;
-  runCoins = 0; bonusPaidIdx = 0; earnedThisRun = 0;
+  runCoins = 0; bonusPaidIdx = 0; earnedThisRun = 0; shieldT = 0; shieldMsgT = 0;
   player = { state: 'orbit', planet: planets[0], ang: -Math.PI / 2, dir: 1, x: 0, y: 0, vx: 0, vy: 0, flyT: 0, from: null };
   capture(planets[0], true);
   camY = planets[0].y - H * 0.68;
@@ -134,10 +138,19 @@ function burst(x, y, col, n, sp) {
 }
 
 // ---------- Run flow (GameStateManager) ----------
-function startRun() { resetWorld(); state = 'play'; }
+function startRun() {
+  resetWorld(); state = 'play';
+  if (settings.useBoost && settings.boosts > 0) { settings.boosts--; shieldT = SHIELD_TIME; Save.save(); }
+}
 
 function gameOver(reason) {
   if (state !== 'play') return;
+  if (shieldT > 0) {                               // the shield takes the hit instead
+    shieldT = 0; shieldMsgT = 2.5;
+    burst(player.x, player.y, '#7fd4ff', 30, 220);
+    revive();
+    return;
+  }
   state = 'over'; overReason = reason; overAt = time; adMsg = '';
   if (!reduceMotion()) shake = 0.4;
   Snd.die();
@@ -194,6 +207,12 @@ function revive() {
 }
 
 function shopTap(id) {
+  if (id === 'shield') {
+    if (settings.boosts >= SHIELD_MAX) { shopMsg = T.maxShields; return; }
+    if (!Save.spendCoins(SHIELD_COST)) { shopMsg = T.notEnough; return; }
+    settings.boosts++; shopMsg = ''; Save.save(); Snd.star();
+    return;
+  }
   const it = TRAILS.find(t => t.id === id);
   if (!it) return;
   if (settings.unlocked.includes(id)) { settings.equipped = id; shopMsg = ''; Save.save(); return; }
@@ -226,6 +245,8 @@ function update(dt) {
     return;
   }
   if (state !== 'play') return;
+  shieldT = Math.max(0, shieldT - dt);
+  shieldMsgT = Math.max(0, shieldMsgT - dt);
 
   if (player.state === 'orbit') {
     const p = player.planet;
@@ -347,6 +368,7 @@ function button(id, label, cx, cy, w, h, kind) {
   buttons.push({ id, x, y, w, h });
   rrect(x, y, w, h, h / 2);
   if (kind === 'primary') { ctx.fillStyle = '#ffffff'; ctx.fill(); text(label, cx, cy + 7, 21, 800, '#141a3a', false, w - 24); }
+  else if (kind === 'shield') { ctx.fillStyle = 'rgba(127,212,255,0.18)'; ctx.fill(); ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 1.5; ctx.stroke(); text(label, cx, cy + 6, 16, 700, '#ffffff', false, w - 16); }
   else if (kind === 'coin' || kind === 'coinoff') {
     ctx.globalAlpha = kind === 'coin' ? 1 : 0.45;
     ctx.fillStyle = '#7a5cff'; ctx.fill(); text(label, cx, cy + 6, 17, 800, '#ffffff', false, w - 24);
@@ -561,6 +583,14 @@ function drawWorld() {
     ctx.shadowColor = tr.glow; ctx.shadowBlur = 20; ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(player.x, player.y, 8, 0, 6.283); ctx.fill();
     ctx.shadowBlur = 0;
+    if (shieldT > 0) {                             // shield bubble; blinks in its last 3 seconds
+      const a = shieldT > 3 || reduceMotion() ? 0.85 : (Math.sin(time * 14) > 0 ? 0.85 : 0.25);
+      ctx.strokeStyle = 'rgba(127,212,255,' + a + ')'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(player.x, player.y, 15, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = 'rgba(127,212,255,' + a * 0.15 + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(127,212,255,0.9)'; ctx.lineWidth = 2;  // time left
+      ctx.beginPath(); ctx.arc(player.x, player.y, 19, -Math.PI / 2, -Math.PI / 2 + 6.283 * shieldT / SHIELD_TIME); ctx.stroke();
+    }
   }
   for (const pt of particles) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.max); ctx.fillStyle = pt.col;
@@ -580,6 +610,8 @@ function drawUI() {
     balance(20, 44);
     button('shop', T.shop, W - 68, 40, 108, 44);
     button('play', T.play, W / 2, H * 0.8, 220, 60, 'primary');
+    if (settings.boosts > 0)
+      button('boost', (settings.useBoost ? T.shieldOn : T.shieldOff).replace('{n}', settings.boosts), W / 2, H * 0.725, 230, 40, settings.useBoost ? 'shield' : undefined);
     text(T.how1, W / 2, H * 0.875, 15, 500, 'rgba(255,255,255,0.8)', false, W - 40);
     text(T.how2, W / 2, H * 0.875 + 21, 15, 500, 'rgba(255,255,255,0.8)', false, W - 40);
     settingsRow(H - 36);
@@ -592,6 +624,11 @@ function drawUI() {
       buttons.push({ id: 'pause', x: 12, y: 18, w: 48, h: 48 });
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; rrect(12, 18, 48, 48, 24); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillRect(28, 32, 5, 20); ctx.fillRect(39, 32, 5, 20);
+    }
+    if (shieldMsgT > 0) {
+      ctx.globalAlpha = Math.min(1, shieldMsgT);
+      text(T.shieldSaved, W / 2, 140, 18, 800, '#7fd4ff', false, W - 30);
+      ctx.globalAlpha = 1;
     }
     if (runCoins > 0) {
       drawStar(W - 58, 38, 7, '#ffe066');
@@ -652,7 +689,7 @@ function drawShop() {
   const bw = ctx.measureText(String(settings.coins)).width + 24;
   balance(W / 2 - bw / 2 - 4, 124);
   TRAILS.forEach((it, i) => {
-    const x = 24, w = W - 48, h = 66, y = 152 + i * 78;
+    const x = 24, w = W - 48, h = 58, y = 146 + i * 66;
     const owned = settings.unlocked.includes(it.id), on = settings.equipped === it.id;
     buttons.push({ id: 'item:' + it.id, x, y, w, h });
     rrect(x, y, w, h, 16);
@@ -677,6 +714,23 @@ function drawShop() {
     }
     ctx.textAlign = 'center';
   });
+  {                                                // Shield boost row
+    const x = 24, w = W - 48, h = 66, y = 146 + TRAILS.length * 66 + 10;
+    buttons.push({ id: 'item:shield', x, y, w, h });
+    rrect(x, y, w, h, 16);
+    ctx.fillStyle = 'rgba(127,212,255,0.08)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(127,212,255,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 50, y + h / 2, 6, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + 50, y + h / 2, 14, 0, 6.283); ctx.stroke();
+    ctx.textAlign = 'left';
+    text(T.n_shield + '  ×' + settings.boosts, x + 104, y + 28, 19, 700, '#fff', false, 150);
+    text(T.shieldDesc, x + 104, y + 49, 12, 500, 'rgba(255,255,255,0.65)', false, 170);
+    ctx.textAlign = 'right';
+    const afford = settings.coins >= SHIELD_COST && settings.boosts < SHIELD_MAX, c = afford ? '#ffe066' : 'rgba(255,224,102,0.45)';
+    text(String(SHIELD_COST), x + w - 18, y + h / 2 + 7, 19, 800, c);
+    drawStar(x + w - 30 - ctx.measureText(String(SHIELD_COST)).width, y + h / 2, 8, c);
+    ctx.textAlign = 'center';
+  }
   if (shopMsg) text(shopMsg, W / 2, H - 120, 16, 700, '#ff8f8f', false, W - 30);
   button('close', T.close, W / 2, H - 70, 220, 54, 'primary');
 }
@@ -718,6 +772,7 @@ function handle(id) {
     case 'again': playAgain(); break;
     case 'revive': tryRevive(); break;
     case 'coinrevive': coinRevive(); break;
+    case 'boost': settings.useBoost = !settings.useBoost; Save.save(); break;
     case 'shop': shopMsg = ''; state = 'shop'; break;
     case 'close': state = 'menu'; break;
     default: if (id.startsWith('item:')) shopTap(id.slice(5));
@@ -770,7 +825,7 @@ Platform.onPause(() => {
 Platform.onResume(() => { platformPaused = false; Snd.resume(); startLoop(); });
 
 // Read-only state for the local test harness (dev/sdk-stub.html); never present on YouTube.
-if (window.ytStub) window.ytStub.game = () => ({ state, score, revivedAd, revivedCoin, runCoins, coins: settings.coins, unlocked: settings.unlocked, equipped: settings.equipped, earnedThisRun, runsSinceAd, tutorialDone: settings.tutorialDone, player: player.state,
+if (window.ytStub) window.ytStub.game = () => ({ state, score, revivedAd, revivedCoin, runCoins, coins: settings.coins, unlocked: settings.unlocked, equipped: settings.equipped, earnedThisRun, boosts: settings.boosts, useBoost: settings.useBoost, shieldT, runsSinceAd, tutorialDone: settings.tutorialDone, player: player.state,
   overReason, decor: decor.map(d => d.type), hazards: hazards.map(h => h.type), world: { player, planets, hazards } });
 
 // ---------- Boot ----------

@@ -13,6 +13,7 @@ A dashed circle shows how far each one's pull reaches. Use the pull to curve you
 **Stardust** is the in-game currency. It can only be earned by playing; there are no real-money purchases.
 - **Earning:** each star collected gives +1 Stardust, and you get a bonus of 1 Stardust for every 3 planets reached. It's added to your balance when the run ends.
 - **Shop** (from the menu): comet trails. Ice is free; Gold costs 30, Nebula 60, Aurora 100 and Rainbow 200. Gold and Rainbow give off sparkles, which turn off with Reduced Motion.
+- **Shield boost:** costs 15 Stardust each, and you can hold up to 9. When you have any, a "Shield: On/Off" toggle appears on the menu. With it on, each run uses one shield. For the first 30 seconds it puts a bubble around the comet that saves it once from a collapse, a sun, a black hole or flying off the screen. The comet goes back to its planet with the score kept, and the bubble blinks in its last 3 seconds.
 - **Revive with Stardust:** costs 20, once per run, separate from the ad revive. Like the ad revive, it puts you back on your last planet with your score kept and a fresh timer.
 
 **Scenery** drifts past in the background with parallax against a black sky: a rotating space station, rockets, satellites, ringed planets, asteroids and shooting stars. None of it affects play.
