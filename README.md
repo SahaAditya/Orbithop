@@ -4,6 +4,14 @@ A one-tap space arcade game built for [YouTube Playables](https://developers.goo
 
 Your comet circles a planet. Tap to launch it toward the next one. Each planet collapses after a few seconds, so keep hopping. Grab stars for bonus points. The game speeds up as your score climbs, and some planets start moving.
 
+**Gravity hazards** appear from the 4th planet on, after the tutorial:
+- **Suns** pull your comet off course and burn it up on contact.
+- **Black holes** (from the 8th planet) pull harder and swallow it.
+
+A dashed circle shows how far each one's pull reaches. Use the pull to curve your shot toward the next planet.
+
+**Scenery** drifts past in the background with parallax against a black sky: a rotating space station, rockets, satellites, ringed planets, asteroids and shooting stars. None of it affects play.
+
 ## Screens
 
 | Screen | What it has |
