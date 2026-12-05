@@ -32,6 +32,8 @@ const REVIVE_COST = 20;
 // the comet once (collapse, sun, black hole or drifting off) during the first 30 seconds.
 const SHIELD_COST = 15, SHIELD_TIME = 30, SHIELD_MAX = 9;
 let shieldT = 0, shieldMsgT = 0;
+const AD_STARDUST = 20;                            // Stardust for one completed rewarded ad
+let shopMsgGood = false;
 // Comet trails sold in the shop for Stardust (cosmetic only).
 const TRAILS = [
   { id: 'trail_cyan', price: 0, col: '#9fe8ff', glow: '#bff3ff' },
@@ -206,7 +208,18 @@ function revive() {
   burst(player.x, player.y, '#9fe8ff', 30, 200);
 }
 
+// Rewarded ad in the shop: Stardust is added only when the SDK confirms the ad was watched.
+async function adForStardust() {
+  if (!Platform.adsAvailable) return;
+  state = 'ad';
+  const ok = await Platform.rewarded('stardust');
+  state = 'shop';
+  if (ok) { Save.addCoins(AD_STARDUST); shopMsg = T.gotStardust.replace('{n}', AD_STARDUST); shopMsgGood = true; Snd.star(); }
+  else { shopMsg = T.noAd; shopMsgGood = false; }
+}
+
 function shopTap(id) {
+  shopMsgGood = false;
   if (id === 'shield') {
     if (settings.boosts >= SHIELD_MAX) { shopMsg = T.maxShields; return; }
     if (!Save.spendCoins(SHIELD_COST)) { shopMsg = T.notEnough; return; }
@@ -731,7 +744,8 @@ function drawShop() {
     drawStar(x + w - 30 - ctx.measureText(String(SHIELD_COST)).width, y + h / 2, 8, c);
     ctx.textAlign = 'center';
   }
-  if (shopMsg) text(shopMsg, W / 2, H - 120, 16, 700, '#ff8f8f', false, W - 30);
+  if (Platform.adsAvailable) button('adstardust', T.adStardust.replace('{n}', AD_STARDUST), W / 2, 590, 280, 44, 'ad');
+  if (shopMsg) text(shopMsg, W / 2, 636, 16, 700, shopMsgGood ? '#7cf0a0' : '#ff8f8f', false, W - 30);
   button('close', T.close, W / 2, H - 70, 220, 54, 'primary');
 }
 
@@ -772,8 +786,9 @@ function handle(id) {
     case 'again': playAgain(); break;
     case 'revive': tryRevive(); break;
     case 'coinrevive': coinRevive(); break;
+    case 'adstardust': adForStardust(); break;
     case 'boost': settings.useBoost = !settings.useBoost; Save.save(); break;
-    case 'shop': shopMsg = ''; state = 'shop'; break;
+    case 'shop': shopMsg = ''; shopMsgGood = false; state = 'shop'; break;
     case 'close': state = 'menu'; break;
     default: if (id.startsWith('item:')) shopTap(id.slice(5));
     case 'music': settings.music = !settings.music; Snd.setMusic(settings.music); Save.save(); break;
