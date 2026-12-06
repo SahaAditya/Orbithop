@@ -795,7 +795,7 @@ function handle(id) {
     case 'boost': settings.useBoost = !settings.useBoost; Save.save(); break;
     case 'shop': shopMsg = ''; shopMsgGood = false; state = 'shop'; break;
     case 'close': state = 'menu'; break;
-    default: if (id.startsWith('item:')) shopTap(id.slice(5));
+    default: if (id.startsWith('item:')) shopTap(id.slice(5)); break;
     case 'music': settings.music = !settings.music; Snd.setMusic(settings.music); Save.save(); break;
     case 'sfx': settings.sfx = !settings.sfx; Snd.setSfx(settings.sfx); Save.save(); break;
     case 'motion': settings.reduceMotion = !reduceMotion(); Save.save(); break;
@@ -855,7 +855,7 @@ if (window.ytStub) window.ytStub.game = () => ({ state, score, revivedAd, revive
   draw();                                       // loading frame
   Platform.firstFrameReady();
   startLoop();
-  try { const lang = String(await Platform.getLanguage() || 'en').toLowerCase().split('-')[0]; T = I18N[lang] || I18N.en; } catch (e) {}
+  try { const lang = String(await Platform.getLanguage() || 'en').toLowerCase().split('-')[0]; T = Object.prototype.hasOwnProperty.call(I18N, lang) ? I18N[lang] : I18N.en; } catch (e) {}
   await Save.load();
   if (settings.reduceMotion === null) settings.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   Snd.setMusic(settings.music); Snd.setSfx(settings.sfx);
