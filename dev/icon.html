@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Orbit Hop icon</title>
-<!-- Store icon ("Classic orbit"). Render: open with ?size=1024 and screenshot, or use the headless command in README. -->
+<!-- Store icon ("Classic orbit"). Render: open with ?size=1024 and screenshot, or use the headless command in README.
+     ?fg=1 draws the Android adaptive-icon foreground: transparent, artwork shrunk into the 66/108 safe zone. -->
 <style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
 <body><canvas id="c"></canvas>
 <script>
-const S = +(new URLSearchParams(location.search).get('size') || 1024);
+const Q = new URLSearchParams(location.search), S = +(Q.get('size') || 1024), FG = Q.has('fg');
+if (FG) document.documentElement.style.background = document.body.style.background = 'transparent';
 const cv = document.getElementById('c'); cv.width = cv.height = S; cv.style.width = cv.style.height = S + 'px';
 const c = cv.getContext('2d'); c.scale(S / 256, S / 256);
-c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256);
+if (!FG) { c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256); }
 let r = 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
 for (let i = 0; i < 70; i++) { const x = rnd() * 256, y = rnd() * 256, a = 0.25 + 0.65 * rnd(), s = 0.35 + 0.9 * rnd();
   c.fillStyle = 'rgba(255,255,255,' + a + ')'; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); }
+if (FG) { c.translate(128, 128); c.scale(0.8, 0.8); c.translate(-128, -128); }
 const px = 128, py = 128, pr = 52;
 let h = c.createRadialGradient(px, py, pr * 0.9, px, py, pr * 1.5);
 h.addColorStop(0, 'rgba(90,170,255,0.35)'); h.addColorStop(1, 'rgba(90,170,255,0)');

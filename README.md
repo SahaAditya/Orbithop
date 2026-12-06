@@ -72,6 +72,22 @@ Controls: tap or click; Space/Enter to launch; Esc or P to pause.
 - Errors are reported through `health.logError()` / `logWarning()`.
 - The game supports touch and mouse, doesn't lock orientation, and makes no external network calls.
 
+## Android app
+
+The same game runs as an Android app through [Capacitor](https://capacitorjs.com). `js/platform.js` detects it and uses AdMob ads, on-device saves, app pause/resume and the back button.
+
+**No Android Studio needed.** Every push to `main` builds the app in the cloud (`.github/workflows/android.yml`):
+
+1. Open the repo's **Actions** tab, then the latest **Android build** run.
+2. Download **orbit-hop-debug-apk** under *Artifacts* and unzip it.
+3. Copy `app-debug.apk` to an Android phone and open it (allow "install unknown apps" when asked).
+
+Editing works in VS Code as usual: change files in `js/`, test in the browser (see *Run locally*), push, and the APK rebuilds.
+
+Before publishing on Google Play: replace the AdMob test ids in `js/platform.js` and `android/app/src/main/AndroidManifest.xml` with your own, set `ADMOB.testing` to `false`, and build a signed release bundle (AAB).
+
+Launcher icons come from `dev/icon.html` (`?size=N`, and `?fg=1` for the adaptive-icon foreground).
+
 ## Publishing
 
 1. Zip `index.html` and the `js/` folder, without `dev/`.
