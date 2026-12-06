@@ -24,7 +24,8 @@ window.ytCalls = [];
     IN_PLAYABLES_ENV: true, SDK_VERSION: 'stub',
     game: {
       firstFrameReady: () => log('firstFrameReady'), gameReady: () => log('gameReady'),
-      loadData: async () => { log('loadData'); return store; },
+      // ?slowload=3000 delays the save load, to look at the loading screen
+      loadData: async () => { log('loadData'); await new Promise(r => setTimeout(r, +new URLSearchParams(location.search).get('slowload') || 0)); return store; },
       saveData: async d => { log('saveData', d); store = d; try { sessionStorage.setItem('ytStubSave', d); } catch (e) {} },
     },
     engagement: { sendScore: async s => log('sendScore', s), openYTContent: async () => {} },

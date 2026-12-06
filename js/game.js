@@ -24,6 +24,7 @@ resize();
 // ---------- State ----------
 // loading | menu | play | paused | over | ad
 let state = 'loading';
+let loadFade = 0;                               // loading screen fading out into the menu
 let score = 0, newBest = false, overReason = '', overAt = 0, adMsg = '';
 let revivedAd = false, revivedCoin = false, runsSinceAd = 0, tutorialHops = 0;
 let runCoins = 0, bonusPaidIdx = 0, earnedThisRun = 0, shopMsg = '';
@@ -239,6 +240,7 @@ function toMenu() { resetWorld(); camY = planets[0].y - H * 0.62; state = 'menu'
 // ---------- Update ----------
 function update(dt) {
   time += dt;
+  loadFade = Math.max(0, loadFade - dt * 2.5);
   Snd.update(state === 'menu' || state === 'shop' || state === 'play' || state === 'over');
   if (state === 'paused' || state === 'ad') return;   // simulation frozen
 
@@ -618,9 +620,35 @@ function drawWorld() {
   ctx.restore();
 }
 
+// Loading screen: title, the icon's planet with a comet circling it as a spinner, and the loading text.
+function drawLoading() {
+  const cx = W / 2, cy = H * 0.47, R = 26, OR = 52, a = time * 2.6;
+  ctx.textAlign = 'center';
+  text('ORBIT HOP', cx, H * 0.19, 52, 900, '#fff', true);   // same spot as the menu title
+  let g = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.8);
+  g.addColorStop(0, 'rgba(90,170,255,0.35)'); g.addColorStop(1, 'rgba(90,170,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.8, 0, 6.283); ctx.fill();
+  g = ctx.createRadialGradient(cx - R * 0.4, cy - R * 0.4, R * 0.1, cx, cy, R);
+  g.addColorStop(0, '#a6ddff'); g.addColorStop(0.55, '#3f7fe0'); g.addColorStop(1, '#16348a');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.fill();
+  ctx.setLineDash([4, 7]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(127,227,255,0.45)';
+  ctx.beginPath(); ctx.arc(cx, cy, OR, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 24; i++) {                  // fading trail behind the comet
+    const f = i / 24, b = a - f * 1.6;
+    ctx.strokeStyle = 'rgba(127,227,255,' + 0.7 * (1 - f) + ')'; ctx.lineWidth = 7 * (1 - f * 0.8);
+    ctx.beginPath(); ctx.arc(cx, cy, OR, b - 0.08, b); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  const kx = cx + Math.cos(a) * OR, ky = cy + Math.sin(a) * OR;
+  ctx.shadowColor = '#7fe3ff'; ctx.shadowBlur = 20; ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(kx, ky, 7, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+  text(T.loading, cx, H * 0.6, 18, 600, 'rgba(255,255,255,0.7)');
+}
+
 function drawUI() {
   ctx.textAlign = 'center';
-  if (state === 'loading') { text(T.loading, W / 2, H / 2, 22, 600); return; }
+  if (state === 'loading') { drawLoading(); return; }
 
   if (state === 'menu') {
     text('ORBIT HOP', W / 2, H * 0.19, 52, 900, '#fff', true);
@@ -775,9 +803,13 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(0, -offY / scale); ctx.lineTo(0, H + offY / scale);
     ctx.moveTo(W, -offY / scale); ctx.lineTo(W, H + offY / scale); ctx.stroke();
   }
-  drawDecor();
-  drawWorld();
+  if (state !== 'loading') { drawDecor(); drawWorld(); }
   drawUI();
+  if (loadFade > 0) {                           // fade the loading screen out over the menu
+    ctx.globalAlpha = loadFade; ctx.fillStyle = '#000';
+    ctx.fillRect(-offX / scale, -offY / scale, W + 2 * offX / scale, H + 2 * offY / scale);
+    drawLoading(); ctx.globalAlpha = 1;
+  }
 }
 
 // ---------- Input (InputManager: touch, mouse, keyboard) ----------
@@ -860,6 +892,7 @@ if (window.ytStub) window.ytStub.game = () => ({ state, score, revivedAd, revive
   if (settings.reduceMotion === null) settings.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   Snd.setMusic(settings.music); Snd.setSfx(settings.sfx);
   toMenu();
+  if (!reduceMotion()) loadFade = 1;
   Platform.gameReady();
 })();
 })();
