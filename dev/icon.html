@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Orbit Hop icon</title>
+<!-- Store icon ("Classic orbit"). Render: open with ?size=1024 and screenshot, or use the headless command in README. -->
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+const S = +(new URLSearchParams(location.search).get('size') || 1024);
+const cv = document.getElementById('c'); cv.width = cv.height = S; cv.style.width = cv.style.height = S + 'px';
+const c = cv.getContext('2d'); c.scale(S / 256, S / 256);
+c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256);
+let r = 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+for (let i = 0; i < 70; i++) { const x = rnd() * 256, y = rnd() * 256, a = 0.25 + 0.65 * rnd(), s = 0.35 + 0.9 * rnd();
+  c.fillStyle = 'rgba(255,255,255,' + a + ')'; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); }
+const px = 128, py = 128, pr = 52;
+let h = c.createRadialGradient(px, py, pr * 0.9, px, py, pr * 1.5);
+h.addColorStop(0, 'rgba(90,170,255,0.35)'); h.addColorStop(1, 'rgba(90,170,255,0)');
+c.fillStyle = h; c.beginPath(); c.arc(px, py, pr * 1.5, 0, 7); c.fill();
+let g = c.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr);
+g.addColorStop(0, '#a6ddff'); g.addColorStop(0.55, '#3f7fe0'); g.addColorStop(1, '#16348a');
+c.fillStyle = g; c.beginPath(); c.arc(px, py, pr, 0, 7); c.fill();
+c.save(); c.beginPath(); c.arc(px, py, pr, 0, 7); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 5;
+for (const dy of [-24, -6, 14, 32]) { c.beginPath(); c.ellipse(px, py + dy, pr * 1.1, 6, -0.15, 0, 7); c.stroke(); } c.restore();
+const OR = 84, A = -0.8;
+c.strokeStyle = 'rgba(127,227,255,0.55)'; c.setLineDash([6, 8]); c.lineWidth = 3; c.lineCap = 'round';
+c.beginPath(); c.arc(px, py, OR, 0, 7); c.stroke(); c.setLineDash([]);
+for (let i = 0; i < 60; i++) { const f = i / 60, a = A - f * 1.5;
+  c.strokeStyle = 'rgba(127,227,255,' + 0.75 * (1 - f) + ')'; c.lineWidth = 18 * (1 - f * 0.8);
+  c.beginPath(); c.arc(px, py, OR, a - 0.03, a); c.stroke(); }
+const cx = px + OR * Math.cos(A), cy = py + OR * Math.sin(A);
+let gl = c.createRadialGradient(cx, cy, 0, cx, cy, 34);
+gl.addColorStop(0, 'rgba(255,255,255,0.95)'); gl.addColorStop(0.35, 'rgba(127,227,255,0.45)'); gl.addColorStop(1, 'rgba(127,227,255,0)');
+c.fillStyle = gl; c.beginPath(); c.arc(cx, cy, 34, 0, 7); c.fill();
+c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 11, 0, 7); c.fill();
+</script></body></html>
