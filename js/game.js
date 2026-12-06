@@ -875,6 +875,15 @@ Platform.onPause(() => {
   Save.save();
 });
 Platform.onResume(() => { platformPaused = false; Snd.resume(); startLoop(); });
+// Android back button: step back one screen; on the main menu it closes the app.
+Platform.onBack(() => {
+  if (platformPaused || state === 'loading' || state === 'ad') return true;
+  if (state === 'play') { state = 'paused'; return true; }
+  if (state === 'paused') { state = 'play'; return true; }
+  if (state === 'shop') { state = 'menu'; return true; }
+  if (state === 'over') { toMenu(); return true; }
+  return false;
+});
 
 // Read-only state for the local test harness (dev/sdk-stub.html); never present on YouTube.
 if (window.ytStub) window.ytStub.game = () => ({ state, score, revivedAd, revivedCoin, runCoins, coins: settings.coins, unlocked: settings.unlocked, equipped: settings.equipped, earnedThisRun, boosts: settings.boosts, useBoost: settings.useBoost, shieldT, runsSinceAd, tutorialDone: settings.tutorialDone, player: player.state,
