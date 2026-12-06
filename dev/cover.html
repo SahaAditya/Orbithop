@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Orbit Hop cover</title>
+<!-- Store cover image, 1920x1080 (16:9). Open with ?w=1920&h=1080 and screenshot. Not part of the upload. -->
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+const q = new URLSearchParams(location.search), PW = +(q.get('w') || 1920), PH = +(q.get('h') || 1080);
+const cv = document.getElementById('c'); cv.width = PW; cv.height = PH; cv.style.width = PW + 'px'; cv.style.height = PH + 'px';
+const c = cv.getContext('2d'); c.scale(PW / 1920, PH / 1080);
+const FONT = (s, w) => w + ' ' + s + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+let sd = 11; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+c.fillStyle = '#000'; c.fillRect(0, 0, 1920, 1080);
+const tints = ['255,255,255', '200,220,255', '255,230,200'];
+for (let i = 0; i < 420; i++) { const x = rnd() * 1920, y = rnd() * 1080, a = 0.2 + 0.7 * rnd(), s = 0.5 + 1.8 * rnd() ** 2;
+  c.fillStyle = 'rgba(' + tints[i % 3] + ',' + a + ')'; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); }
+
+function glow(x, y, r0, r1, rgb, a) { const g = c.createRadialGradient(x, y, r0, x, y, r1); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r1, 0, 7); c.fill(); }
+function planet(x, y, r, a, m, b, bands) {
+  glow(x, y, r * 0.9, r * 1.6, '90,170,255', 0.0);
+  const g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, a); g.addColorStop(0.55, m); g.addColorStop(1, b);
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  if (bands) { c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = r * 0.09;
+    for (const k of [-0.45, -0.12, 0.25, 0.6]) { c.beginPath(); c.ellipse(x, y + k * r, r * 1.1, r * 0.11, -0.15, 0, 7); c.stroke(); } c.restore(); }
+}
+function orbit(x, y, r, col) { c.strokeStyle = col; c.setLineDash([12, 14]); c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.setLineDash([]); }
+
+// Black hole ("Star eater"), top right
+(function () { const x = 1700, y = 190, r = 52;
+  glow(x, y, r, r * 3.6, '120,100,200', 0.4); c.lineWidth = 4; c.lineCap = 'round';
+  for (let i = 0; i < 16; i++) { const f = i / 16, d = r * (3.2 - f * 2.15), a = i * 2.4, len = 0.15 + f * 0.6;
+    c.strokeStyle = 'rgba(255,255,255,' + (0.3 + f * 0.6) + ')'; c.beginPath(); c.arc(x, y, d, a, a + len); c.stroke(); }
+  c.fillStyle = '#000'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(200,180,255,0.85)'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); })();
+
+// Red giant sun, bottom right
+(function () { const x = 1690, y = 900, r = 120;
+  glow(x, y, r * 0.9, r * 2.6, '255,80,40', 0.4);
+  const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); g.addColorStop(0, '#ffb38a'); g.addColorStop(0.55, '#ff6a3a'); g.addColorStop(1, '#b8240f');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.fillStyle = 'rgba(120,10,0,0.25)';
+  for (const [dx, dy, s] of [[-40, -30, 26], [30, -50, 18], [50, 20, 30], [-20, 45, 22], [-70, 20, 16], [10, 0, 14], [70, -10, 12]]) { c.beginPath(); c.arc(x + dx, y + dy, s, 0, 7); c.fill(); }
+  c.restore(); })();
+
+// Planets: main blue planet with the comet, a pink target planet, a small green one
+const BX = 1270, BY = 600, BR = 120, OR = 190;
+glow(BX, BY, BR * 0.9, BR * 1.5, '90,170,255', 0.35);
+planet(BX, BY, BR, '#a6ddff', '#3f7fe0', '#16348a', true);
+orbit(BX, BY, OR, 'rgba(127,227,255,0.5)');
+const TX = 1500, TY = 260, TR = 66;
+glow(TX, TY, TR * 0.9, TR * 1.5, '255,120,200', 0.3);
+planet(TX, TY, TR, '#ffc2e8', '#e0559f', '#7a1d58', false);
+orbit(TX, TY, TR + 50, 'rgba(255,255,255,0.25)');
+planet(1000, 950, 44, '#b6f5c8', '#3fbf72', '#145c35', false);
+orbit(1000, 950, 94, 'rgba(255,255,255,0.18)');
+
+// Comet: trail along the orbit, then a dashed hop toward the pink planet
+const A = -0.95, CX = BX + OR * Math.cos(A), CY = BY + OR * Math.sin(A);
+c.lineCap = 'round';
+for (let i = 0; i < 70; i++) { const f = i / 70, a = A - f * 1.6;
+  c.strokeStyle = 'rgba(127,227,255,' + 0.75 * (1 - f) + ')'; c.lineWidth = 30 * (1 - f * 0.8);
+  c.beginPath(); c.arc(BX, BY, OR, a - 0.025, a); c.stroke(); }
+c.strokeStyle = 'rgba(255,255,255,0.6)'; c.setLineDash([10, 16]); c.lineWidth = 4;
+c.beginPath(); c.moveTo(CX + 20, CY - 20); c.quadraticCurveTo(1430, 330, TX - TR - 40, TY + 40); c.stroke(); c.setLineDash([]);
+glow(CX, CY, 0, 70, '200,240,255', 0.9);
+c.fillStyle = '#fff'; c.beginPath(); c.arc(CX, CY, 20, 0, 7); c.fill();
+
+// Stars to collect
+function star(x, y, r) { c.fillStyle = '#ffe066'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } c.closePath(); c.fill(); }
+star(1405, 395, 18); star(1120, 300, 14); star(1560, 600, 16);
+
+// Title block
+c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+c.shadowColor = 'rgba(127,227,255,0.55)'; c.shadowBlur = 40;
+c.fillStyle = '#fff'; c.font = FONT(190, 900); c.fillText('ORBIT', 130, 470); c.fillText('HOP', 130, 660);
+c.shadowBlur = 0;
+c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = FONT(52, 700); c.fillText('Tap. Launch. Land.', 136, 770);
+c.fillStyle = '#ffcf70'; c.font = FONT(38, 600); c.fillText('Dodge suns and black holes', 136, 840);
+</script></body></html>
