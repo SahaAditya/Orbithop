@@ -27,6 +27,10 @@ let state = 'loading';
 let loadFade = 0;                               // loading screen fading out into the menu
 let score = 0, newBest = false, overReason = '', overAt = 0, adMsg = '';
 let revivedAd = false, revivedCoin = false, runsSinceAd = 0, tutorialHops = 0;
+// Interstitials: at most one per AD_MIN_RUNS runs AND per AD_MIN_MS of real time (counted from launch,
+// so a new session starts ad-free for a while). Runs are short, so the time limit is what matters most.
+const AD_MIN_RUNS = 5, AD_MIN_MS = 3 * 60 * 1000;
+let lastAdAt = Date.now();
 let runCoins = 0, bonusPaidIdx = 0, earnedThisRun = 0, shopMsg = '';
 const REVIVE_COST = 20;
 // Shield boost: a consumable bought with Stardust. Used at the start of a run, it saves
@@ -171,9 +175,9 @@ function gameOver(reason) {
 }
 
 async function playAgain() {
-  // Interstitial only at a natural break, at most every third run, never blocking play.
-  if (Platform.adsAvailable && runsSinceAd >= 3) {
-    state = 'ad'; runsSinceAd = 0;
+  // Interstitial only at a natural break, rarely (see AD_MIN_RUNS / AD_MIN_MS), never blocking play.
+  if (Platform.adsAvailable && runsSinceAd >= AD_MIN_RUNS && Date.now() - lastAdAt >= AD_MIN_MS) {
+    state = 'ad'; runsSinceAd = 0; lastAdAt = Date.now();
     await Promise.race([Platform.interstitial(), new Promise(r => setTimeout(r, 15000))]);
   }
   startRun();

@@ -66,7 +66,7 @@ Controls: tap or click; Space/Enter to launch; Esc or P to pause.
 - `isAudioEnabled()` / `onAudioEnabledChange()` silence everything. There are separate music and sound toggles, but no master mute button.
 - `getLanguage()` sets the text language.
 - Ads use only the Playables SDK:
-  - An interstitial (`requestInterstitialAd`) can play when you choose Play again, at most every third run, never during gameplay.
+  - An interstitial (`requestInterstitialAd`) can play when you choose Play again, at most once every 5 runs and 3 minutes (none in the first 3 minutes), never during gameplay.
   - A rewarded ad (`requestRewardedAd('revive')`) is opt-in. The revive is granted only when the SDK confirms the ad was watched.
   - Play again always works without an ad.
 - Errors are reported through `health.logError()` / `logWarning()`.
